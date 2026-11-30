@@ -75,6 +75,10 @@ export default function Index() {
           title={loading ? "Logging in..." : "Log in"}
           onPress={handleLogin}
         />
+                {/* DEV ONLY: remove before committing */}
+        <Button title="Demo Login" outline onPress={() => router.replace("/home")} />
+
+          
         {error ? (
           <Text style={{ color: colors.red, fontSize: 12 }}>{error}</Text>
         ) : null}
