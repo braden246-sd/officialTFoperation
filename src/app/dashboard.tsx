@@ -1,38 +1,117 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import BackLink from '../components/BackLink';
+import BarChart from '../components/BarChart';
 import Card from '../components/Card';
 import Header from '../components/Header';
 import Screen from '../components/Screen';
 import Stat from '../components/Stat';
 import Tabs from '../components/Tabs';
 import { sampleDays } from '../constants/sampleData';
-import { lastDays, money, sumDays } from '../constants/stats';
+import {
+  daysInMonth,
+  incidentBars,
+  lastDays,
+  money,
+  monthTitle,
+  salesBars,
+  shortMoney,
+  sumDays,
+} from '../constants/stats';
 
 export default function Dashboard() {
   const [period, setPeriod] = useState('Week');
 
-  const days = lastDays(sampleDays, period);
+  // Where you've drilled to. Empty means the normal Week / Month / Year screen.
+  const [trail, setTrail] = useState<{ kind: string; id: string }[]>([]);
+  const focus = trail.length > 0 ? trail[trail.length - 1] : null;
+
+  function openBar(bar: any) {
+    setTrail([...trail, { kind: bar.kind, id: bar.id }]);
+  }
+
+  function goBack() {
+    setTrail(trail.slice(0, -1));
+  }
+
+  // The text on the Back link: where it will take you.
+  const backTitle =
+    trail.length > 1
+      ? `Back to ${monthTitle(trail[trail.length - 2].id)}`
+      : `Back to ${period}`;
+
+  // A single day: placeholder until the next step.
+  if (focus && focus.kind === 'day') {
+    return (
+      <Screen>
+        <Header title="Dashboard" />
+        <View style={{ flex: 1, padding: 24, gap: 12 }}>
+          <BackLink title={backTitle} onPress={goBack} />
+          <Text style={{ fontSize: 22, fontWeight: 'bold' }}>{focus.id}</Text>
+          <Text style={{ color: '#555' }}>Day details come in the next step.</Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  // Are we looking at one calendar month? ("2026-11") or null if not.
+  const monthId = focus && focus.kind === 'month' ? focus.id : null;
+
+  const days = monthId ? daysInMonth(sampleDays, monthId) : lastDays(sampleDays, period);
+  const chartPeriod = monthId ? 'Month' : period; // a month shows one bar per day
+  const rangeLabel = monthId ? monthTitle(monthId) : `last ${days.length} days`;
+
   const totals = sumDays(days);
+  const salesChartBars = salesBars(days, chartPeriod);
+  const incidentChartBars = incidentBars(days, chartPeriod);
 
   return (
     <Screen>
       <Header title="Dashboard" />
       <View style={{ flex: 1, padding: 24, gap: 12 }}>
-        <Text style={{ fontSize: 22, fontWeight: 'bold' }}>Manager Dashboard</Text>
-
-        <Tabs
-          options={['Week', 'Month', 'Year']}
-          selected={period}
-          onChange={setPeriod}
-        />
+        {monthId ? (
+          <>
+            <BackLink title={backTitle} onPress={goBack} />
+            <Text style={{ fontSize: 22, fontWeight: 'bold' }}>{monthTitle(monthId)}</Text>
+          </>
+        ) : (
+          <>
+            <Text style={{ fontSize: 22, fontWeight: 'bold' }}>Manager Dashboard</Text>
+            <Tabs
+              options={['Week', 'Month', 'Year']}
+              selected={period}
+              onChange={setPeriod}
+            />
+          </>
+        )}
 
         <Card>
           <View style={{ gap: 12 }}>
-            <Stat label={`Total sales, last ${days.length} days`} value={money(totals.total)} big />
+            <Stat label={`Total sales, ${rangeLabel}`} value={money(totals.total)} big />
             <View style={{ flexDirection: 'row', gap: 32 }}>
               <Stat label="Food" value={money(totals.food)} />
               <Stat label="Drinks" value={money(totals.drink)} />
             </View>
+            <BarChart
+              bars={salesChartBars}
+              color="#2E7D32"
+              formatValue={shortMoney}
+              showValues={chartPeriod === 'Week'}
+              labelEvery={chartPeriod === 'Month' ? 5 : 1}
+              onBarPress={openBar}
+            />
+          </View>
+        </Card>
+
+        <Card>
+          <View style={{ gap: 12 }}>
+            <Stat label={`Incidents, ${rangeLabel}`} value={String(totals.incidents)} />
+            <BarChart
+              bars={incidentChartBars}
+              showValues={chartPeriod !== 'Month'}
+              labelEvery={chartPeriod === 'Month' ? 5 : 1}
+              onBarPress={openBar}
+            />
           </View>
         </Card>
       </View>
