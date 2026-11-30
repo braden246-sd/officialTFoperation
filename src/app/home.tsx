@@ -94,6 +94,9 @@ export default function Home() {
         <Button title="Report Appliance Issue" onPress={() => router.push('/appliance-issue')}/>
         <Button title="Submit Sales Report" disabled={running} onPress={() => router.push('/salesReport')} /> 
           {/* //cannot submit sales report until the shift has ended, so the button is disabled if running is true */}
+
+          {/* TEMPORARY MANAGER DASHBOARD BUTTON MUST DELETE */}
+          <Button title="Manager dashboard" outline onPress={() => router.push('/dashboard')} />
       </View>
     </Screen>
   );
