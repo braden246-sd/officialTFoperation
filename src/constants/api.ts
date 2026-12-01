@@ -19,6 +19,19 @@ export type Shift = {
   ended_at: string | null;
 };
 
+// Which screen a role lands on after logging in.
+//
+// Kept here so there is one answer to that question. The login screen and the
+// layout both ask this, and if they ever disagreed you would get a flicker, or
+// a manager dropped on the supervisor home screen.
+//
+// Managers and administrators share the dashboard, which is what the Phase 2
+// report says. Administrators are meant to get a Users screen as well, but that
+// is not built yet.
+export function landingFor(role: User['role']): '/home' | '/dashboard' {
+  return role === 'supervisor' ? '/home' : '/dashboard';
+}
+
 // ---- saved login ----
 export async function saveSession(token: string, user: User) {
   await AsyncStorage.multiSet([[TOKEN_KEY, token], [USER_KEY, JSON.stringify(user)]]);
@@ -66,3 +79,86 @@ export const login = (email: string, password: string) =>
 export const getLatestShift = () => request<{ shift: Shift | null }>('/shifts/latest');
 export const startShift = () => request<Shift>('/shifts/start', { method: 'POST' });
 export const endShift = () => request<Shift>('/shifts/end', { method: 'POST' });
+
+// Checks the saved token is still good. The server reads it straight out of the
+// token, so this is a cheap way to find out on launch whether we are still
+// logged in, instead of waiting for the next real call to fail with a 401.
+export const getMe = () => request<{ user: User }>('/auth/me');
+
+
+// ---- what the supervisor sends in ----
+
+export type SalesReport = {
+  id: string;
+  report_date: string;
+  food_sales: string;
+  drink_sales: string;
+  total_sales: string;
+  source: 'manual' | 'ocr';
+  submitted_by?: string;
+  created_at: string;
+};
+
+export type Incident = {
+  id: string;
+  title: string;
+  description: string;
+  location: string | null;
+  people_involved: string | null;
+  severity: 'low' | 'medium' | 'high';
+  reported_by?: string;
+  created_at: string;
+};
+
+export type ApplianceIssue = {
+  id: string;
+  appliance: string;
+  description: string;
+  status: 'open' | 'fixed';
+  reported_by?: string;
+  created_at: string;
+  resolved_at: string | null;
+};
+
+// The night's figures. Send plain numbers, not "$12,345.67" - the server does
+// its own maths on them and will reject anything it cannot add up.
+//
+// Only works once the shift has ENDED. The server returns 409 while it is still
+// running.
+export const submitSales = (foodSales: number, drinkSales: number, totalSales: number) =>
+  request<SalesReport>('/sales', {
+    method: 'POST',
+    body: JSON.stringify({ foodSales, drinkSales, totalSales, source: 'manual' }),
+  });
+
+// An incident during the shift. Only works while the shift is still OPEN -
+// the opposite of the sales report, so the order matters during a demo.
+export const submitIncident = (
+  description: string,
+  location?: string,
+  peopleInvolved?: string
+) =>
+  request<Incident>('/incidents', {
+    method: 'POST',
+    body: JSON.stringify({ description, location, peopleInvolved }),
+  });
+
+// A broken appliance. Also needs the shift open.
+export const submitApplianceIssue = (appliance: string, description: string) =>
+  request<ApplianceIssue>('/appliances', {
+    method: 'POST',
+    body: JSON.stringify({ appliance, description }),
+  });
+
+
+// ---- what the manager reads back ----
+// All three are manager and administrator only. A supervisor's token gets a 403.
+
+export const getSales = () => request<SalesReport[]>('/sales');
+
+export const getIncidents = () => request<Incident[]>('/incidents');
+
+// Pass true for just the faults still open, which is what the dashboard tile
+// wants. Leave it out to get everything.
+export const getApplianceIssues = (onlyOpen = false) =>
+  request<ApplianceIssue[]>(onlyOpen ? '/appliances?status=open' : '/appliances');
