@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
+import type { DayData } from './dayData';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -187,3 +188,7 @@ export const setApplianceStatus = (id: string, status: ApplianceIssue['status'])
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });
+
+// Every night for the dashboard, oldest first, ending with tonight. A year by
+// default, which covers the Week, Month and Year tabs in one call.
+export const getDashboardDays = () => request<DayData[]>('/dashboard/days?days=365');

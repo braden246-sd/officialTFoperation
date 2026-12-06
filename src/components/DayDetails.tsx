@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Card from './Card';
 import Stat from './Stat';
 import { colors } from '../constants/colors';
-import { DayData } from '../constants/sampleData';
+import { DayData } from '../constants/dayData';
 import { money } from '../constants/stats';
 
 // Everything that happened on one night: the sales, each incident, and any
