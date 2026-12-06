@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Button from '../components/Button';
 import Card from '../components/Card';
+import LogoutButton from '../components/LogoutButton';
 import Screen from '../components/Screen';
 import { colors } from '../constants/colors';
 import { shift } from '../constants/shift';
@@ -135,13 +136,17 @@ export default function Home() {
   return (
     <Screen>
       <View style={{ flex: 1, padding: 24, gap: 12 }}>
-        <View>
-          <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
-            {/* Falls back to a plain greeting while the name loads, so there is
-                never a blank "Hi,". */}
-            {name ? `Hi, ${name}` : 'Hi'}
-          </Text>
-          <Text style={{ color: '#555' }}>{dateString}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View>
+            <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
+              {/* Falls back to a plain greeting while the name loads, so there is
+                  never a blank "Hi,". */}
+              {name ? `Hi, ${name}` : 'Hi'}
+            </Text>
+            <Text style={{ color: '#555' }}>{dateString}</Text>
+          </View>
+          {/* Home has no Header, so it gets its own Log out in the same spot. */}
+          <LogoutButton />
         </View>
 
         <Card color={running ? colors.green : colors.field}>
