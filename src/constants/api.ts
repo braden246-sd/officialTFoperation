@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -65,6 +66,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const data = await res.json().catch(() => ({}));
+
+  // 401 on a call that carried a token means the token is no good any more -
+  // it expired (they last 12 hours) or the server's JWT_SECRET changed. Forget
+  // the saved login and go back to the login screen, instead of leaving them
+  // on a screen where every button fails.
+  //
+  // Only when a token was sent: a wrong password at login is also a 401, and
+  // that one should just show "Invalid email or password".
+  if (res.status === 401 && token) {
+    await clearSession();
+    router.replace({ pathname: '/', params: { expired: '1' } });
+  }
+
   if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
   return data as T;
 }
@@ -133,14 +147,17 @@ export const submitSales = (foodSales: number, drinkSales: number, totalSales: n
 
 // An incident during the shift. Only works while the shift is still OPEN -
 // the opposite of the sales report, so the order matters during a demo.
+//
+// severity is 'low' | 'medium' | 'high'. Leave it out and the server uses 'low'.
 export const submitIncident = (
   description: string,
   location?: string,
-  peopleInvolved?: string
+  peopleInvolved?: string,
+  severity?: Incident['severity']
 ) =>
   request<Incident>('/incidents', {
     method: 'POST',
-    body: JSON.stringify({ description, location, peopleInvolved }),
+    body: JSON.stringify({ description, location, peopleInvolved, severity }),
   });
 
 // A broken appliance. Also needs the shift open.
