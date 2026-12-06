@@ -97,6 +97,16 @@ export function daysInMonth(all: DayData[], monthKey: string) {
   return all.filter((day) => day.date.startsWith(monthKey));
 }
 
+// "2026-11-30" becomes "Monday, November 30, 2026".
+export function dayTitle(dateKey: string) {
+  return new Date(dateKey + 'T12:00:00').toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
 // "2026-11" becomes "November 2026".
 export function monthTitle(monthKey: string) {
   const [year, month] = monthKey.split('-');

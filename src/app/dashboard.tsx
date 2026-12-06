@@ -3,12 +3,14 @@ import { Text, View } from 'react-native';
 import BackLink from '../components/BackLink';
 import BarChart from '../components/BarChart';
 import Card from '../components/Card';
+import DayDetails from '../components/DayDetails';
 import Header from '../components/Header';
 import Screen from '../components/Screen';
 import Stat from '../components/Stat';
 import Tabs from '../components/Tabs';
 import { sampleDays } from '../constants/sampleData';
 import {
+  dayTitle,
   daysInMonth,
   incidentBars,
   lastDays,
@@ -40,15 +42,20 @@ export default function Dashboard() {
       ? `Back to ${monthTitle(trail[trail.length - 2].id)}`
       : `Back to ${period}`;
 
-  // A single day: placeholder until the next step.
+  // A single day: its sales, incidents and appliance issues.
   if (focus && focus.kind === 'day') {
+    const day = sampleDays.find((d) => d.date === focus.id);
     return (
       <Screen>
         <Header title="Dashboard" />
-        <View style={{ flex: 1, padding: 24, gap: 12 }}>
+        <View style={{ flex: 1, paddingHorizontal: 24, gap: 12 }}>
           <BackLink title={backTitle} onPress={goBack} />
-          <Text style={{ fontSize: 22, fontWeight: 'bold' }}>{focus.id}</Text>
-          <Text style={{ color: '#555' }}>Day details come in the next step.</Text>
+          <Text style={{ fontSize: 22, fontWeight: 'bold' }}>{dayTitle(focus.id)}</Text>
+          {day ? (
+            <DayDetails day={day} />
+          ) : (
+            <Text style={{ color: '#555' }}>No data for this day.</Text>
+          )}
         </View>
       </Screen>
     );
