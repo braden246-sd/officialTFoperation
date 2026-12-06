@@ -8,6 +8,7 @@ import salesRouter from './routes/sales'; // import the sales report routes
 import incidentsRouter from './routes/incidents'; // import the incident report routes
 import appliancesRouter from './routes/appliances'; // import the appliance issue routes
 import summariesRouter from './routes/summaries'; // import the nightly summary routes
+import { startSummarySchedule } from './services/scheduler'; // the 7am nightly email
 
 const app = express();         // create the server
 app.use(cors());               // allow other apps to call it
@@ -30,4 +31,7 @@ app.get('/health/db', async (_req, res) => {
 });
 //port 4000 is the default port for the server
 const port = process.env.PORT ?? 4000;
-app.listen(port, () => console.log(`API running on http://localhost:${port}`));
+app.listen(port, () => {
+  console.log(`API running on http://localhost:${port}`);
+  startSummarySchedule(); // emails last night's summary every morning at SUMMARY_TIME
+});

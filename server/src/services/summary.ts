@@ -17,6 +17,47 @@ export type NightSummary = {
   // it straight through. Never do arithmetic on these without converting first.
   incidentCount: number;
   openIssueCount: number;
+
+  // ---- The detail for the email ----
+  // Only the counts above are saved in nightly_summaries. These are just for
+  // writing the email, so they aren't stored twice.
+
+  salesReports: SalesLine[];
+  // Every sales report filed for the night. Empty means nobody submitted one,
+  // which the email says plainly instead of showing $0.00 as if it were real.
+
+  incidents: IncidentLine[];
+  // That night's incidents.
+
+  newIssues: IssueLine[];
+  // Appliance faults reported that night, open or already fixed.
+
+  olderOpenIssues: IssueLine[];
+  // Faults from EARLIER nights that are still open, so nothing broken drops
+  // out of the email just because it wasn't reported last night.
+};
+
+export type SalesLine = {
+  submittedBy: string;
+  createdAt: Date;
+  total: string;
+};
+
+export type IncidentLine = {
+  createdAt: Date;
+  severity: 'low' | 'medium' | 'high';
+  description: string;
+  location: string | null;
+  peopleInvolved: string | null;
+  reportedBy: string;
+};
+
+export type IssueLine = {
+  createdAt: Date;
+  appliance: string;
+  description: string;
+  status: 'open' | 'fixed';
+  reportedBy: string;
 };
 
 
@@ -61,6 +102,53 @@ export async function compileNight(businessDate: string): Promise<NightSummary> 
   // right now, so a fryer that broke three nights ago and is still waiting
   // should be in today's count.
 
+  // --- The detail for the email ---
+  // Each of these is the full list behind one of the numbers above, with the
+  // name of whoever filed it.
+
+  const salesLines = await pool.query(
+    `SELECT u.name AS submitted_by, s.created_at, s.total_sales
+     FROM sales_reports s
+     JOIN users u ON u.id = s.created_by
+     WHERE s.report_date = $1
+     ORDER BY s.created_at`,
+    [businessDate]
+  );
+
+  const incidentLines = await pool.query(
+    `SELECT i.created_at, i.severity, i.description, i.location, i.people_involved,
+            u.name AS reported_by
+     FROM incidents i
+     JOIN shifts ON shifts.id = i.shift_id
+     JOIN users u ON u.id = i.created_by
+     WHERE ${BUSINESS_DATE_SQL} = $1
+     ORDER BY i.created_at`,
+    [businessDate]
+  );
+
+  const issueLines = await pool.query(
+    `SELECT a.created_at, a.appliance, a.description, a.status,
+            u.name AS reported_by,
+            (${BUSINESS_DATE_SQL} = $1) AS from_this_night
+     FROM appliance_issues a
+     JOIN shifts ON shifts.id = a.shift_id
+     JOIN users u ON u.id = a.created_by
+     WHERE ${BUSINESS_DATE_SQL} = $1 OR a.status = 'open'
+     ORDER BY a.created_at`,
+    [businessDate]
+  );
+  // One query for both appliance lists: everything reported that night, plus
+  // anything still open from before. from_this_night says which list each row
+  // goes in.
+
+  const toIssue = (r: any): IssueLine => ({
+    createdAt: r.created_at,
+    appliance: r.appliance,
+    description: r.description,
+    status: r.status,
+    reportedBy: r.reported_by,
+  });
+
   return {
     businessDate,
     foodSales: sales.food,
@@ -70,6 +158,22 @@ export async function compileNight(businessDate: string): Promise<NightSummary> 
     openIssueCount: Number(issueResult.rows[0].count),
     // COUNT also arrives as a string, same reason as the money. These are small
     // enough to convert safely, and the app expects numbers.
+
+    salesReports: salesLines.rows.map((r) => ({
+      submittedBy: r.submitted_by,
+      createdAt: r.created_at,
+      total: r.total_sales,
+    })),
+    incidents: incidentLines.rows.map((r) => ({
+      createdAt: r.created_at,
+      severity: r.severity,
+      description: r.description,
+      location: r.location,
+      peopleInvolved: r.people_involved,
+      reportedBy: r.reported_by,
+    })),
+    newIssues: issueLines.rows.filter((r) => r.from_this_night).map(toIssue),
+    olderOpenIssues: issueLines.rows.filter((r) => !r.from_this_night).map(toIssue),
   };
 }
 
@@ -109,22 +213,220 @@ export async function saveSummary(summary: NightSummary) {
 }
 
 
-// Turn the numbers into the email. Separate from sending so I can change or
-// check the wording without touching any mail code.
-export function renderSummary(summary: NightSummary): { subject: string; body: string } {
-  const subject = `Tommyfield nightly summary - ${summary.businessDate}`;
+// ---- Writing the email ----
+// Separate from sending so I can change or check the wording without touching
+// any mail code. Two versions of the same email: HTML for mail apps that show
+// formatting (nearly all of them), and plain text as the fallback.
 
-  const body =
-    `Night of ${summary.businessDate}\n\n` +
-    `Food sales:  $${summary.foodSales}\n` +
-    `Drink sales: $${summary.drinkSales}\n` +
-    `Total sales: $${summary.totalSales}\n\n` +
-    `Incidents: ${summary.incidentCount}\n` +
-    `Appliance issues still open: ${summary.openIssueCount}\n`;
-  // Plain text, no HTML. \n is a line break. Plain text always arrives
-  // readable, which matters more than looks for a nightly figures email.
+const ZONE = 'America/Edmonton';
 
-  return { subject, body };
+// "$12,345.67". Postgres hands money over as text, so it's converted here,
+// only for display.
+function money(value: string): string {
+  return Number(value).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
+}
+
+// "9:40 PM", in Edmonton time whatever zone the server runs in.
+function clock(when: Date): string {
+  return new Date(when).toLocaleTimeString('en-US', {
+    timeZone: ZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+// "Dec 3"
+function shortDate(when: Date): string {
+  return new Date(when).toLocaleDateString('en-US', {
+    timeZone: ZONE,
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+// "2026-12-05" -> "Saturday, December 5". Noon UTC so the date can't slip.
+function longDate(businessDate: string): string {
+  return new Date(businessDate + 'T12:00:00Z').toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+// Supervisors type the descriptions, so they go through this before going into
+// the HTML. Without it, a description containing "<" could break the layout,
+// or put a link or image into the managers' inbox.
+function esc(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const SEVERITY_COLOR = { low: '#555555', medium: '#B45309', high: '#9B1C24' };
+const SEVERITY_ORDER = { high: 0, medium: 1, low: 2 };
+
+
+export function renderSummary(summary: NightSummary): {
+  subject: string;
+  body: string;
+  html: string;
+} {
+  const night = longDate(summary.businessDate);
+  const hasSales = summary.salesReports.length > 0;
+  const highCount = summary.incidents.filter((i) => i.severity === 'high').length;
+
+  // The subject is the summary in one line, so the manager gets the gist from
+  // the inbox without opening it.
+  const subject =
+    `Tommyfield ${night}: ` +
+    (hasSales ? money(summary.totalSales) : 'NO SALES REPORT') +
+    `, ${plural(summary.incidentCount, 'incident')}` +
+    (highCount > 0 ? ` (${highCount} high)` : '') +
+    `, ${summary.openIssueCount} open appliance ${summary.openIssueCount === 1 ? 'issue' : 'issues'}`;
+
+  // Incidents worst first, then by time, so a high one is never buried at the
+  // bottom of a busy night.
+  const incidents = [...summary.incidents].sort(
+    (a, b) =>
+      SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
+      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
+
+  const submittedBy = summary.salesReports
+    .map((r) => `${r.submittedBy} at ${clock(r.createdAt)}`)
+    .join(', ');
+
+  // ---- Plain text ----
+  const t: string[] = [];
+  t.push(`Night of ${night}`, '');
+
+  t.push('SALES');
+  if (hasSales) {
+    t.push(
+      `  Food:  ${money(summary.foodSales)}`,
+      `  Drink: ${money(summary.drinkSales)}`,
+      `  Total: ${money(summary.totalSales)}`,
+      `  Submitted by ${submittedBy}`
+    );
+  } else {
+    t.push('  No sales report was submitted for this night.');
+  }
+  t.push('');
+
+  t.push(`INCIDENTS (${summary.incidentCount})`);
+  if (incidents.length === 0) t.push('  None reported.');
+  for (const i of incidents) {
+    t.push(`  [${i.severity.toUpperCase()}] ${clock(i.createdAt)} - ${i.description}`);
+    if (i.location) t.push(`      Where: ${i.location}`);
+    if (i.peopleInvolved) t.push(`      Who: ${i.peopleInvolved}`);
+    t.push(`      Reported by: ${i.reportedBy}`);
+  }
+  t.push('');
+
+  t.push(`APPLIANCE ISSUES REPORTED THIS NIGHT (${summary.newIssues.length})`);
+  if (summary.newIssues.length === 0) t.push('  None reported.');
+  for (const a of summary.newIssues) {
+    t.push(`  [${a.status.toUpperCase()}] ${a.appliance}${a.description ? ' - ' + a.description : ''}`);
+    t.push(`      Reported by ${a.reportedBy} at ${clock(a.createdAt)}`);
+  }
+  if (summary.olderOpenIssues.length > 0) {
+    t.push('', `STILL OPEN FROM EARLIER NIGHTS (${summary.olderOpenIssues.length})`);
+    for (const a of summary.olderOpenIssues) {
+      t.push(`  ${a.appliance}${a.description ? ' - ' + a.description : ''}`);
+      t.push(`      Reported by ${a.reportedBy} on ${shortDate(a.createdAt)}`);
+    }
+  }
+  const body = t.join('\n') + '\n';
+
+  // ---- HTML ----
+  // Inline styles only - most mail apps throw away <style> blocks.
+  const h2 = (title: string) =>
+    `<h2 style="font-size:16px;margin:24px 0 8px;border-bottom:2px solid #9B1C24;padding-bottom:4px">${title}</h2>`;
+  const card = (inner: string, accent = '#dddddd') =>
+    `<div style="border-left:4px solid ${accent};background:#FAF6EE;padding:8px 12px;margin:0 0 8px">${inner}</div>`;
+  const muted = (text: string) => `<div style="color:#555;font-size:13px">${text}</div>`;
+  const none = muted('None reported.');
+
+  let salesHtml: string;
+  if (hasSales) {
+    const row = (label: string, value: string, bold = false) =>
+      `<tr><td style="padding:2px 16px 2px 0">${label}</td>` +
+      `<td style="text-align:right;${bold ? 'font-weight:bold' : ''}">${value}</td></tr>`;
+    salesHtml =
+      `<table style="border-collapse:collapse;font-size:15px">` +
+      row('Food', money(summary.foodSales)) +
+      row('Drink', money(summary.drinkSales)) +
+      row('Total', money(summary.totalSales), true) +
+      `</table>` +
+      muted(`Submitted by ${esc(submittedBy)}`);
+  } else {
+    salesHtml = card(
+      `<strong style="color:#9B1C24">No sales report was submitted for this night.</strong>`,
+      '#9B1C24'
+    );
+  }
+
+  const incidentHtml =
+    incidents.length === 0
+      ? none
+      : incidents
+          .map((i) =>
+            card(
+              `<div style="font-size:12px"><strong style="color:${SEVERITY_COLOR[i.severity]}">` +
+                `${i.severity.toUpperCase()}</strong> &middot; ${clock(i.createdAt)}</div>` +
+                `<div style="font-weight:bold;margin:2px 0">${esc(i.description)}</div>` +
+                (i.location ? muted(`Where: ${esc(i.location)}`) : '') +
+                (i.peopleInvolved ? muted(`Who: ${esc(i.peopleInvolved)}`) : '') +
+                muted(`Reported by ${esc(i.reportedBy)}`),
+              SEVERITY_COLOR[i.severity]
+            )
+          )
+          .join('');
+
+  const issueCard = (a: IssueLine, when: string) =>
+    card(
+      `<div style="font-size:12px"><strong style="color:${a.status === 'open' ? '#9B1C24' : '#2E7D32'}">` +
+        `${a.status.toUpperCase()}</strong></div>` +
+        `<div style="font-weight:bold;margin:2px 0">${esc(a.appliance)}</div>` +
+        (a.description ? `<div>${esc(a.description)}</div>` : '') +
+        muted(`Reported by ${esc(a.reportedBy)} ${when}`),
+      a.status === 'open' ? '#9B1C24' : '#2E7D32'
+    );
+
+  const newIssueHtml =
+    summary.newIssues.length === 0
+      ? none
+      : summary.newIssues.map((a) => issueCard(a, `at ${clock(a.createdAt)}`)).join('');
+
+  const olderHtml =
+    summary.olderOpenIssues.length === 0
+      ? ''
+      : h2(`Still open from earlier nights (${summary.olderOpenIssues.length})`) +
+        summary.olderOpenIssues.map((a) => issueCard(a, `on ${shortDate(a.createdAt)}`)).join('');
+
+  const html =
+    `<div style="font-family:Arial,Helvetica,sans-serif;color:#222;max-width:600px">` +
+    `<h1 style="font-size:20px;margin:0">Tommyfield nightly summary</h1>` +
+    muted(`Night of ${night}`) +
+    h2('Sales') +
+    salesHtml +
+    h2(`Incidents (${summary.incidentCount})`) +
+    incidentHtml +
+    h2(`Appliance issues reported this night (${summary.newIssues.length})`) +
+    newIssueHtml +
+    olderHtml +
+    `<p style="color:#888;font-size:12px;margin-top:24px">Sent automatically by Tommyfield Ops.</p>` +
+    `</div>`;
+
+  return { subject, body, html };
 }
 
 
@@ -138,9 +440,9 @@ export async function compileAndSend(businessDate: string) {
   // that has to survive, and the email is a convenience on top. If the mail
   // server is down I still want the row.
 
-  const { subject, body } = renderSummary(summary);
+  const { subject, body, html } = renderSummary(summary);
 
-  const mail = await sendSummaryEmail(subject, body);
+  const mail = await sendSummaryEmail(subject, body, html);
   // Comes back as { sent: true } or { sent: false, note }. It never throws, so a
   // mail problem can't undo the save above.
 

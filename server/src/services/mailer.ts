@@ -10,7 +10,13 @@ export type MailResult = { sent: boolean; note?: string };
 // What I hand back. sent says whether it worked, note says why not. The ? means
 // note is optional, since there's nothing to explain when it worked.
 
-export async function sendSummaryEmail(subject: string, text: string): Promise<MailResult> {
+export async function sendSummaryEmail(
+  subject: string,
+  text: string,
+  html?: string
+  // Optional formatted version. Mail apps show the HTML when they can and fall
+  // back to the plain text when they can't, so text is always sent as well.
+): Promise<MailResult> {
   const host = process.env.MAIL_HOST;
   const port = process.env.MAIL_PORT;
   const from = process.env.MAIL_FROM;
@@ -43,7 +49,7 @@ export async function sendSummaryEmail(subject: string, text: string): Promise<M
       // want them, and undefined means "skip this".
     });
 
-    await transport.sendMail({ from, to, subject, text });
+    await transport.sendMail({ from, to, subject, text, html });
     // Actually send it. await waits for it to finish.
 
     return { sent: true };
