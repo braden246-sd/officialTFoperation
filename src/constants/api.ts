@@ -162,3 +162,11 @@ export const getIncidents = () => request<Incident[]>('/incidents');
 // wants. Leave it out to get everything.
 export const getApplianceIssues = (onlyOpen = false) =>
   request<ApplianceIssue[]>(onlyOpen ? '/appliances?status=open' : '/appliances');
+
+// Mark a fault fixed, or reopen it. The server shows resolved_at when it is
+// fixed and clears it when reopened, and sends back the updated row.
+export const setApplianceStatus = (id: string, status: ApplianceIssue['status']) =>
+  request<ApplianceIssue>(`/appliances/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });

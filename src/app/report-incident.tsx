@@ -26,7 +26,7 @@ export default function ReportIncident() {
             // The server works out which shift this belongs to by itself, from
             // who is logged in. I do not send a shift id - the app should not be
             // trusted to pick one.
-            router.replace('/home');
+            router.dismissTo('/report');
         } catch (e: any) {
             // The one to expect is "Start a shift before reporting an incident",
             // which happens if the shift was already ended. Incidents need the

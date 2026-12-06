@@ -48,7 +48,7 @@ export default function ConfirmData() {
     setSaving(true);
     try {
       await submitSales(toNumber(food), toNumber(drink), toNumber(total));
-      router.replace('/home');
+      router.dismissTo('/home');
     } catch (e: any) {
       // Whatever the server said, shown as it is. The likely ones:
       //   "End your shift before submitting the sales report" - shift still open

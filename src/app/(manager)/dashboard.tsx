@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import BackLink from '../components/BackLink';
-import BarChart from '../components/BarChart';
-import Card from '../components/Card';
-import DayDetails from '../components/DayDetails';
-import Header from '../components/Header';
-import Screen from '../components/Screen';
-import Stat from '../components/Stat';
-import Tabs from '../components/Tabs';
-import { sampleDays } from '../constants/sampleData';
+import BackLink from '../../components/BackLink';
+import BarChart from '../../components/BarChart';
+import Card from '../../components/Card';
+import DayDetails from '../../components/DayDetails';
+import Header from '../../components/Header';
+import Screen from '../../components/Screen';
+import Stat from '../../components/Stat';
+import Tabs from '../../components/Tabs';
+import { sampleDays } from '../../constants/sampleData';
 import {
   dayTitle,
   daysInMonth,
@@ -19,7 +19,7 @@ import {
   salesBars,
   shortMoney,
   sumDays,
-} from '../constants/stats';
+} from '../../constants/stats';
 
 export default function Dashboard() {
   const [period, setPeriod] = useState('Week');
@@ -47,7 +47,7 @@ export default function Dashboard() {
     const day = sampleDays.find((d) => d.date === focus.id);
     return (
       <Screen>
-        <Header title="Dashboard" />
+        <Header title="Dashboard" back={false} />
         <View style={{ flex: 1, paddingHorizontal: 24, gap: 12 }}>
           <BackLink title={backTitle} onPress={goBack} />
           <Text style={{ fontSize: 22, fontWeight: 'bold' }}>{dayTitle(focus.id)}</Text>
@@ -74,7 +74,7 @@ export default function Dashboard() {
 
   return (
     <Screen>
-      <Header title="Dashboard" />
+      <Header title="Dashboard" back={false} />
       <View style={{ flex: 1, padding: 24, gap: 12 }}>
         {monthId ? (
           <>

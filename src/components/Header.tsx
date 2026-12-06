@@ -5,7 +5,28 @@ import LogoutButton from './LogoutButton';
 
 // Back arrow and title on the left, Log out on the right.
 // Only the left side is the back button, so tapping Log out does not also go back.
-export default function Header({ title }: any) {
+//
+// Pass back={false} on screens with nothing behind them (tab screens), so
+// there is no arrow that does nothing.
+export default function Header({ title, back = true }: any) {
+  if (!back) {
+    return (
+      <View
+        style={{
+          padding: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Text style={{ fontSize: 16, fontWeight: 'bold', flexShrink: 1 }} numberOfLines={1}>
+          {title}
+        </Text>
+        <LogoutButton />
+      </View>
+    );
+  }
+
   return (
     <View
       style={{

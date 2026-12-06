@@ -9,9 +9,11 @@ import { money } from '../constants/stats';
 // Everything that happened on one night: the sales, each incident, and any
 // appliance faults. Opened by tapping a day's bar on the dashboard.
 
+// Kept dark enough to read on the cream cards. Low is plain grey on purpose,
+// so the eye goes to the serious ones first.
 const SEVERITY_COLORS = {
   low: '#555',
-  medium: '#B45309',
+  medium: '#B45309', // amber, same as the warning on the confirm-data screen
   high: colors.red,
 };
 
