@@ -6,7 +6,10 @@
 -- created after the one it points at, so: users, then shifts, then everything
 -- that hangs off a shift.
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- No CREATE EXTENSION here on purpose. The ids below use gen_random_uuid(),
+-- which Postgres has had built in since version 13, so the pgcrypto extension
+-- is not needed. Asking for it anyway made this file fail on a locked-down
+-- Windows machine, where loading the extension .dll is blocked.
 
 CREATE TABLE IF NOT EXISTS users (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
