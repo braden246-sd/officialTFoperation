@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Button from '../../components/Button';
@@ -173,9 +172,6 @@ export default function Home() {
 
         {/* Reporting incidents, appliance issues and sales now lives in the
             Report and Sales tabs at the bottom. */}
-
-        {/* TEMPORARY MANAGER DASHBOARD BUTTON MUST DELETE */}
-        <Button title="Manager dashboard" outline onPress={() => router.push('/dashboard')} />
       </View>
     </Screen>
   );
