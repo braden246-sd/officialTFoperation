@@ -1,4 +1,4 @@
-import { DayData } from './sampleData';
+import { DayData } from './dayData';
 
 // How many days each tab covers.
 function daysFor(period: string) {
@@ -30,9 +30,17 @@ export function sumDays(days: DayData[]) {
   return { food, drink, total, incidents };
 }
 
-// 1234567 becomes "$1,234,567".
+// 1234567 becomes "$1,234,567", and 1234.5 becomes "$1,234.50". Real sales
+// have cents, so they always get two places - otherwise $1,234.5 looks wrong.
 export function money(n: number) {
-  return '$' + n.toLocaleString('en-US');
+  const cents = Math.round(n * 100) % 100 !== 0;
+  return (
+    '$' +
+    n.toLocaleString('en-US', {
+      minimumFractionDigits: cents ? 2 : 0,
+      maximumFractionDigits: 2,
+    })
+  );
 }
 
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -89,12 +97,22 @@ export function salesBars(days: DayData[], period: string) {
 export function shortMoney(n: number) {
   if (n >= 100000) return '$' + Math.round(n / 1000) + 'k';
   if (n >= 1000) return '$' + (n / 1000).toFixed(1) + 'k';
-  return '$' + n;
+  return '$' + Math.round(n);
 }
 
 // All the days in one calendar month. monthKey looks like "2026-11".
 export function daysInMonth(all: DayData[], monthKey: string) {
   return all.filter((day) => day.date.startsWith(monthKey));
+}
+
+// "2026-11-30" becomes "Monday, November 30, 2026".
+export function dayTitle(dateKey: string) {
+  return new Date(dateKey + 'T12:00:00').toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
 }
 
 // "2026-11" becomes "November 2026".

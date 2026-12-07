@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db';
 import { requireAuth, requireRole } from '../middleware/auth';
+import { compileAndSend } from '../services/summary'; // TEMPORARY - demo send-on-submit, see below
 
 const router = Router();
 router.use(requireAuth);
@@ -46,6 +47,31 @@ router.post('/', requireRole('supervisor'), async (req, res) => {
        source === 'ocr' ? 'ocr' : 'manual', req.user!.id]
     );
     res.status(201).json(result.rows[0]);
+
+    // ---- TEMPORARY: demo only - remove after the demo ----
+    // Emails the night's summary as soon as the sales report is in, so the demo
+    // doesn't have to wait for the 7am job (services/scheduler.ts). Switched on
+    // by SEND_SUMMARY_ON_SUBMIT=true in .env.
+    //
+    // Runs after the reply has gone, so the supervisor isn't kept waiting on the
+    // mail server, and a mail failure can't turn their saved report into an
+    // error. Once this has emailed a night, the 7am job sees emailed_at and
+    // skips that night.
+    //
+    // To remove: delete this block, the compileAndSend import at the top, and
+    // SEND_SUMMARY_ON_SUBMIT from .env and .env.example.
+    if (process.env.SEND_SUMMARY_ON_SUBMIT === 'true') {
+      compileAndSend(shift.business_date)
+        .then(({ email }) =>
+          console.log(
+            email.sent
+              ? `[summary] TEMPORARY send-on-submit: emailed ${shift.business_date}`
+              : `[summary] TEMPORARY send-on-submit: not emailed: ${email.note}`
+          )
+        )
+        .catch((e) => console.error(`[summary] TEMPORARY send-on-submit failed: ${e.message}`));
+    }
+    // ---- end TEMPORARY ----
   } catch (err: any) {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'A sales report was already submitted for this shift' });

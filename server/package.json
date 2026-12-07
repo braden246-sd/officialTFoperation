@@ -7,6 +7,8 @@
     "dev": "tsx watch src/index.ts",
     "db:init": "tsx src/initDb.ts",
     "db:seed": "tsx src/seed.ts",
+    "demo:reset": "tsx src/demoReset.ts",
+    "demo:history": "tsx src/seedDemoHistory.ts",
     "typecheck": "tsc --noEmit",
     "check:business-date": "tsx src/lib/business-date.check.ts"
   },

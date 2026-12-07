@@ -1,12 +1,12 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import Button from '../components/Button';
-import Card from '../components/Card';
-import Screen from '../components/Screen';
-import { colors } from '../constants/colors';
-import { shift } from '../constants/shift';
-import { endShift, getLatestShift, getUser, startShift, type Shift } from '../constants/api';
+import Button from '../../components/Button';
+import Card from '../../components/Card';
+import LogoutButton from '../../components/LogoutButton';
+import Screen from '../../components/Screen';
+import { colors } from '../../constants/colors';
+import { shift } from '../../constants/shift';
+import { endShift, getLatestShift, getUser, startShift, type Shift } from '../../constants/api';
 
 // The supervisor's home screen. Start a shift, end it, and get to the three
 // end-of-night jobs.
@@ -135,13 +135,17 @@ export default function Home() {
   return (
     <Screen>
       <View style={{ flex: 1, padding: 24, gap: 12 }}>
-        <View>
-          <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
-            {/* Falls back to a plain greeting while the name loads, so there is
-                never a blank "Hi,". */}
-            {name ? `Hi, ${name}` : 'Hi'}
-          </Text>
-          <Text style={{ color: '#555' }}>{dateString}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View>
+            <Text style={{ fontSize: 22, fontWeight: 'bold' }}>
+              {/* Falls back to a plain greeting while the name loads, so there is
+                  never a blank "Hi,". */}
+              {name ? `Hi, ${name}` : 'Hi'}
+            </Text>
+            <Text style={{ color: '#555' }}>{dateString}</Text>
+          </View>
+          {/* Home has no Header, so it gets its own Log out in the same spot. */}
+          <LogoutButton />
         </View>
 
         <Card color={running ? colors.green : colors.field}>
@@ -166,35 +170,8 @@ export default function Home() {
           <Text style={{ color: colors.red, fontSize: 12 }}>{error}</Text>
         )}
 
-        <Text style={{ color: '#555', fontSize: 12, marginTop: 12 }}>
-          End-of-night tasks
-        </Text>
-
-        {/* Incidents and appliance issues need the shift OPEN - the server
-            attaches them to it and refuses them otherwise. So these stay off
-            until a shift is running. */}
-        <Button
-          title="Report Incident"
-          onPress={() => router.push('/report-incident')}
-          disabled={!running}
-        />
-        <Button
-          title="Report Appliance Issue"
-          onPress={() => router.push('/appliance-issue')}
-          disabled={!running}
-        />
-
-        {/* The sales report is the other way round - it needs the shift ENDED,
-            because the figures cover the whole night. So this one is off while
-            the shift is running, and also before there has been a shift at all. */}
-        <Button
-          title="Submit Sales Report"
-          disabled={running || current === null}
-          onPress={() => router.push('/salesReport')}
-        />
-
-        {/* TEMPORARY MANAGER DASHBOARD BUTTON MUST DELETE */}
-        <Button title="Manager dashboard" outline onPress={() => router.push('/dashboard')} />
+        {/* Reporting incidents, appliance issues and sales now lives in the
+            Report and Sales tabs at the bottom. */}
       </View>
     </Screen>
   );

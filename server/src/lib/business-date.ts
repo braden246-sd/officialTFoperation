@@ -24,6 +24,7 @@ function edmontonParts(instant: Date) {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
+    minute: '2-digit',
     hourCycle: 'h23',
     // h23 means hours run 00-23.
     //
@@ -48,12 +49,13 @@ function edmontonParts(instant: Date) {
     month: pick('month'),
     day: pick('day'),
     hour: pick('hour'),
+    minute: pick('minute'),
   };
 }
 
 
 // Step back one day from a YYYY-MM-DD string.
-function dayBefore(isoDate: string): string {
+export function dayBefore(isoDate: string): string {
   const d = new Date(isoDate + 'T12:00:00Z');
   // Anchored at NOON UTC, not midnight. This looks fussy but it matters: on the
   // two days a year the clocks change, a midnight anchor can land on the wrong
@@ -90,6 +92,30 @@ export function businessDateForShift(shiftStartedAt: Date): string {
 export function businessDateNow(now: Date = new Date()): string {
   return businessDateForShift(now);
   // Same function, so the two can't drift apart.
+}
+
+
+// The night that has just finished, for the morning email.
+//
+// I can't use businessDateNow() for this. From 6am onwards it already answers
+// with TODAY, which has nothing in it yet - so an email sent at 7am would be
+// about an empty day. The night that just ended is the day before that.
+//
+// Only meaningful from 6am on (NIGHT_ENDS_AT_HOUR). Before then the night isn't
+// over, which is why the scheduler refuses a send time earlier than 6am.
+export function nightJustEnded(now: Date = new Date()): string {
+  return dayBefore(businessDateNow(now));
+}
+
+
+// The Edmonton clock right now, as minutes since midnight (7:00am = 420), plus
+// the Edmonton date. The scheduler compares this with the send time.
+export function edmontonClock(now: Date = new Date()) {
+  const { year, month, day, hour, minute } = edmontonParts(now);
+  return {
+    date: year + '-' + month + '-' + day,
+    minutes: Number(hour) * 60 + Number(minute),
+  };
 }
 
 

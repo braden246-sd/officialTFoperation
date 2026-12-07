@@ -23,7 +23,7 @@ export default function applianceIssue() {
             await submitApplianceIssue(appliance, description);
             // I do not send a status. The database sets it to 'open' by itself,
             // which is right for every new fault - a manager marks it fixed later.
-            router.replace('/home');
+            router.dismissTo('/report');
         } catch (e: any) {
             // Most likely "Start a shift before reporting an appliance issue",
             // which means the shift was already ended.

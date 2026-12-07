@@ -16,7 +16,7 @@ router.use(requireAuth);
 // Body: { "date": "2026-11-22" } - leave it out for the night that just ended.
 //
 // For the prototype I trigger this by hand so it can be shown in a demo. Later
-// the same function gets called by a scheduled job at 6am.
+// services/scheduler.ts also calls the same function every morning at SUMMARY_TIME.
 router.post('/compile', requireRole('manager', 'administrator'), async (req, res) => {
   try {
     const businessDate = req.body?.date ?? businessDateNow();

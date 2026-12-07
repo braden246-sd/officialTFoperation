@@ -5,6 +5,7 @@ import Button from '../components/Button';
 import { shiftLabel } from '../constants/shift';
 import Header from '../components/Header';
 import Screen from '../components/Screen';
+import Tabs from '../components/Tabs';
 import { Ionicons } from '@expo/vector-icons';
 import Input from '@/components/Input';
 import { submitIncident } from '../constants/api';
@@ -14,6 +15,8 @@ export default function ReportIncident() {
     const [description, setDescription] = useState('');
     const [location, setLocation] = useState('');
     const [people, setPeople] = useState('');
+    // Shown as Low / Medium / High; sent to the server in lower case.
+    const [severity, setSeverity] = useState('Low');
 
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
@@ -22,11 +25,16 @@ export default function ReportIncident() {
         setError('');
         setSaving(true);
         try {
-            await submitIncident(description, location, people);
+            await submitIncident(
+                description,
+                location,
+                people,
+                severity.toLowerCase() as 'low' | 'medium' | 'high'
+            );
             // The server works out which shift this belongs to by itself, from
             // who is logged in. I do not send a shift id - the app should not be
             // trusted to pick one.
-            router.replace('/home');
+            router.dismissTo('/report');
         } catch (e: any) {
             // The one to expect is "Start a shift before reporting an incident",
             // which happens if the shift was already ended. Incidents need the
@@ -66,6 +74,17 @@ export default function ReportIncident() {
                     value={people}
                     onChangeText={setPeople}
                 />
+
+                <View style={{ gap: 4 }}>
+                    <Text style={{ fontSize: 12, color: '#555' }}>Severity</Text>
+                    {/* Low is picked to start with, the same default the server
+                        uses. The manager's Incidents tab colours by this. */}
+                    <Tabs
+                        options={['Low', 'Medium', 'High']}
+                        selected={severity}
+                        onChange={setSeverity}
+                    />
+                </View>
 
                 {/* Anything the server refused, in its own words. */}
                 {error !== '' && (

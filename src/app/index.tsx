@@ -1,5 +1,5 @@
 import { Image, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import Screen from "../components/Screen";
@@ -17,7 +17,12 @@ export default function Index() {
   // State variables for email, password, error message, and loading state
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  // api.ts sends people here with ?expired=1 when their login ran out, so they
+  // know why they are looking at the login screen again.
+  const { expired } = useLocalSearchParams<{ expired?: string }>();
+  const [error, setError] = useState(
+    expired ? "Your session expired. Please log in again." : ""
+  );
   const [loading, setLoading] = useState(false);
 
   // Already logged in before? Skip the login screen.
