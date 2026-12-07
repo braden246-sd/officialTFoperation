@@ -2,6 +2,7 @@ import { compare } from "bcryptjs";
 import { Router } from "express";
 import jwt from "jsonwebtoken";
 import { pool } from "../db";
+import { requireAuth } from "../middleware/auth";
 // This route handles user authentication. It accepts a POST request with email and password, verifies the credentials against the database, and returns a JWT token if successful. If the credentials are invalid or an error occurs, it responds with an appropriate error message.
 const router = Router();
 
@@ -44,6 +45,23 @@ router.post("/login", async (req, res) => {
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// GET /auth/me - "is the token I'm holding still any good?"
+//
+// getMe() in constants/api.ts has been calling this since I wrote it, but the
+// endpoint was never here, so it answered 404. Now it works.
+//
+// The app saves the user on the device so it can show a name without waiting
+// for the server. A saved user proves nothing on its own though - the token
+// beside it only lasts 12 hours. This is how the app asks.
+//
+// requireAuth has already checked the token by the time we get here, so
+// reaching this line at all is the answer. 401 means log in again.
+router.get("/me", requireAuth, (req, res) => {
+  res.json({ user: req.user });
+  // Read straight off the token, so no database trip. We signed it and
+  // verified it a moment ago, so what is inside it can be trusted.
 });
 
 export default router;
