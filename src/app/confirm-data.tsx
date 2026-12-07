@@ -26,7 +26,31 @@ export default function ConfirmData() {
   // placeholder numbers did not add up, so the server would have rejected them.
   const [food, setFood] = useState('');
   const [drink, setDrink] = useState('');
-  const [total, setTotal] = useState('');
+
+  // The total fills itself in from food + drink. typedTotal is only set if
+  // someone types over it - null means "use the worked-out one".
+  //
+  // Still editable on purpose: once the photo reading is built, the total will
+  // come off the printed report, and checking it against food + drink is how a
+  // misread digit gets caught.
+  const [typedTotal, setTypedTotal] = useState<string | null>(null);
+
+  // food + drink, as "1234.50". Blank until something is typed, and blank if
+  // either box has something that isn't a number, so it never shows "NaN".
+  const foodNum = food === '' ? 0 : toNumber(food);
+  const drinkNum = drink === '' ? 0 : toNumber(drink);
+  const autoTotal =
+    (food === '' && drink === '') || !Number.isFinite(foodNum) || !Number.isFinite(drinkNum)
+      ? ''
+      : (foodNum + drinkNum).toFixed(2);
+
+  const total = typedTotal ?? autoTotal;
+  const totalIsAuto = typedTotal === null;
+
+  function changeTotal(text: string) {
+    // Clearing the box hands it back to the automatic total.
+    setTypedTotal(text === '' ? null : text);
+  }
 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -101,8 +125,13 @@ export default function ConfirmData() {
           placeholder="0.00"
           keyboardType="decimal-pad"
           value={total}
-          onChangeText={setTotal}
+          onChangeText={changeTotal}
         />
+        {totalIsAuto && total !== '' && (
+          <Text style={{ color: '#555', fontSize: 12, marginTop: -8 }}>
+            Worked out from food + drink. Type over it to change it.
+          </Text>
+        )}
 
         {/* The warning that used to be fixed text under Drink sales. Now it
             only shows when the numbers actually disagree, and it disappears as
@@ -132,10 +161,10 @@ export default function ConfirmData() {
           // Off while saving, so a double tap cannot file the night twice, and
           // off until all three boxes have something in them.
           //
-          // Deliberately NOT disabled when the numbers disagree. The printed
-          // report can genuinely be wrong, and the supervisor still has to be
-          // able to record what it says. The warning tells them; it does not
-          // stop them.
+          // Not disabled when the numbers disagree, but the server will refuse
+          // the save with "Food + drink must equal the total" - it doesn't
+          // accept a report that doesn't add up. The warning above is there so
+          // they can fix it before pressing.
         />
       </View>
     </Screen>
